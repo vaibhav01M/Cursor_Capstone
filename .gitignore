@@ -1,0 +1,15 @@
+# Local credentials - never commit
+api-conf.properties
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / Playwright
+node_modules/
+test-results/
+playwright-report/
