@@ -254,7 +254,7 @@ The story describes a **Python web application with no backend functionality** (
 |----------|----------|--------|
 | `requirements.md` | `./requirements.md` (project root) | ✅ Complete |
 | `01-requirements-response.md` | `./docs/sdlc/01-requirements-response.md` | ✅ Complete (this file) |
-| Stage 1 PR | GitHub (pending creation) | ⏳ In Progress |
+| Stage 1 PR | https://github.com/vaibhav01M/Cursor_Capstone/pull/1 | ✅ Open, awaiting approval |
 
 ---
 
