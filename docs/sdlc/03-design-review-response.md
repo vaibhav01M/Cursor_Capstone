@@ -28,7 +28,7 @@ Stage 2 was approved. This stage reviewed `architecture.md` against the approved
 
 ## PR
 
-pending
+https://github.com/vaibhav01M/Cursor_Capstone/pull/4
 
 ## Ready for Human Approval
 
