@@ -26,7 +26,7 @@ None that block approval. The 15-minute poll default and the exact-match duplica
 
 ## PR
 
-pending
+https://github.com/vaibhav01M/Cursor_Capstone/pull/2
 
 ## Ready for Human Approval
 
