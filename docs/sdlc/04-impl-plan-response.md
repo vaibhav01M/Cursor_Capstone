@@ -32,7 +32,7 @@ Risks carried forward: NFR-1 for a 200 MB PDF or XLSX may not be reachable, and 
 
 ## PR
 
-pending
+https://github.com/vaibhav01M/Cursor_Capstone/pull/5
 
 ## Ready for Human Approval
 
