@@ -95,4 +95,4 @@ The critical items are fixed in this change and the suite passes. Verify should 
 
 ## PR
 
-pending
+https://github.com/vaibhav01M/Cursor_Capstone/pull/7
