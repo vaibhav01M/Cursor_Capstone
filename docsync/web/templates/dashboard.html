@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<section aria-labelledby="sync-h">
+  <h2 id="sync-h">Synchronize</h2>
+  <p data-testid="source-count">{{ sources|length }} source{{ '' if sources|length == 1 else 's' }} registered.</p>
+  <p data-testid="poll-info">Automatic check every {{ poll_interval }} seconds.
+    {% if last_poll %}Last check: <span data-testid="last-poll">{{ last_poll }}</span>.{% else %}No automatic check has run yet.{% endif %}</p>
+  <form method="post" action="/sync">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" data-testid="sync-now">Sync now</button>
+  </form>
+  {% if busy %}
+  <p data-testid="busy-info">A sync is in progress: <a href="/runs/{{ busy.id }}">run {{ busy.id }}</a> ({{ busy.state }}).</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="latest-h">
+  <h2 id="latest-h">Latest run</h2>
+  {% if latest %}
+  <dl class="facts" data-testid="latest-run">
+    <dt>Run</dt><dd><a href="/runs/{{ latest.id }}" data-testid="latest-run-link">Run {{ latest.id }}</a></dd>
+    <dt>Status</dt><dd><span class="badge state-{{ latest.state|replace(' ', '-')|lower }}" data-testid="latest-run-state">{{ latest.state }}</span></dd>
+    {% if latest.failure_reason %}<dt>Reason</dt><dd data-testid="latest-run-failure">{{ latest.failure_text }}</dd>{% endif %}
+    {% if latest.note %}<dt>Result</dt><dd data-testid="latest-run-note">{{ latest.note }}</dd>{% endif %}
+    {% if latest.commit_sha %}<dt>Commit</dt><dd data-testid="latest-run-commit"><code>{{ latest.commit_sha }}</code></dd>{% endif %}
+    <dt>Sources accepted</dt><dd data-testid="stat-accepted">{{ latest.stats_obj.get('accepted', 0) }}</dd>
+    <dt>Sources failed</dt><dd data-testid="stat-failed">{{ latest.stats_obj.get('failed', 0) }}</dd>
+    <dt>Duplicates skipped</dt><dd data-testid="stat-duplicates">{{ latest.stats_obj.get('duplicates', 0) }}</dd>
+    <dt>Uncategorized</dt><dd data-testid="stat-uncategorized">{{ latest.stats_obj.get('uncategorized', 0) }}</dd>
+    <dt>Secrets redacted</dt><dd data-testid="stat-redactions">{{ latest.redactions }}</dd>
+  </dl>
+  {% else %}
+  <p data-testid="no-runs">No sync has run yet. Add a source, then choose Sync now.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="src-h">
+  <h2 id="src-h">Sources</h2>
+  {% if sources %}
+  <div class="table-wrap">
+  <table data-testid="dashboard-sources">
+    <caption class="sr-only">Registered sources and their status</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr data-testid="dashboard-source-row">
+        <td>{{ s.source_id }}</td><td>{{ s.display_name }}</td>
+        <td><span class="badge status-{{ s.last_status|lower }}">{{ s.last_status }}</span>{% if s.status_text %} {{ s.status_text }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>No sources yet. <a href="/sources">Add one</a>.</p>
+  {% endif %}
+</section>
+
+{% if runs|length > 1 %}
+<section aria-labelledby="hist-h">
+  <h2 id="hist-h">Recent runs</h2>
+  <div class="table-wrap">
+  <table data-testid="run-history">
+    <caption class="sr-only">Recent runs</caption>
+    <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col">Trigger</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr data-testid="run-row"><td><a href="/runs/{{ r.id }}">Run {{ r.id }}</a></td><td>{{ r.created_at }}</td><td>{{ r.trigger }}</td><td>{{ r.state }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

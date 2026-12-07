@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if refresh %}<meta http-equiv="refresh" content="3">{% endif %}
+  <title>{% block title %}Documentation Sync{% endblock %} - Documentation Sync</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
+  <header class="site-header">
+    <div class="brand">Documentation Sync</div>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="/" data-testid="nav-dashboard" {% if nav == '/' %}aria-current="page"{% endif %}>Dashboard</a></li>
+        <li><a href="/sources" data-testid="nav-sources" {% if nav == '/sources' %}aria-current="page"{% endif %}>Sources</a></li>
+        <li><a href="/settings" data-testid="nav-settings" {% if nav == '/settings' %}aria-current="page"{% endif %}>Settings</a></li>
+        <li><a href="/audit" data-testid="nav-audit" {% if nav == '/audit' %}aria-current="page"{% endif %}>Audit log</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="main-content" tabindex="-1">
+    {% if notice %}
+    <p class="notice notice-{{ notice.kind }}" role="{{ 'alert' if notice.kind == 'err' else 'status' }}" data-testid="notice">{{ notice.text }}</p>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

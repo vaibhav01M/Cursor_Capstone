@@ -1,15 +1,32 @@
-# Local credentials - never commit
+# Secrets and local credentials. Never commit these.
 api-conf.properties
+create_pr.py
+check_repo.py
+*.key
+*.enc
 .env
 .env.*
+config.local.json
+.cursor/mcp.json
+
+# Local state
+data/
+uploads/
+*.db
+*.db-wal
+*.db-shm
 
 # Python
+.venv/
 __pycache__/
 *.pyc
-.venv/
-venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
 
-# Node / Playwright
-node_modules/
-test-results/
-playwright-report/
+# Temporary Jira extracts and publish helper scripts
+jira-*.json
+jira-*.txt
+_gh_*.py
+_check_*.py
+_pr_url.txt

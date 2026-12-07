@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.id }}{% endblock %}
+{% block content %}
+<h1>Run {{ run.id }}</h1>
+
+<dl class="facts" data-testid="run-details">
+  <dt>Status</dt><dd><span class="badge state-{{ run.state|replace(' ', '-')|lower }}" data-testid="run-state">{{ run.state }}</span></dd>
+  <dt>Trigger</dt><dd>{{ run.trigger }}</dd>
+  <dt>Started</dt><dd>{{ run.created_at }}</dd>
+  {% if run.finished_at %}<dt>Finished</dt><dd>{{ run.finished_at }}</dd>{% endif %}
+  {% if run.failure_reason %}<dt>Reason</dt><dd data-testid="run-failure">{{ run.failure_text }}</dd>{% endif %}
+  {% if run.note %}<dt>Result</dt><dd data-testid="run-note">{{ run.note }}</dd>{% endif %}
+  {% if run.commit_sha %}<dt>Commit</dt><dd data-testid="run-commit"><code>{{ run.commit_sha }}</code></dd>{% endif %}
+  <dt>Duplicates skipped</dt><dd data-testid="run-duplicates">{{ run.stats_obj.get('duplicates', 0) }}</dd>
+  <dt>Secrets redacted</dt><dd data-testid="run-redactions">{{ run.redactions }}</dd>
+</dl>
+
+<section aria-labelledby="jobs-h">
+  <h2 id="jobs-h">Sources in this run</h2>
+  {% if jobs %}
+  <div class="table-wrap">
+  <table data-testid="jobs-table">
+    <caption class="sr-only">Per-source results</caption>
+    <thead><tr><th scope="col">Source</th><th scope="col">Name</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr data-testid="job-row">
+        <td>{{ j.source_id }}</td><td>{{ j.display_name }}</td>
+        <td>{{ j.state }}{% if j.failure_text %} <span data-testid="job-failure">{{ j.failure_text }}</span>{% elif j.state == 'Done' and not j.changed %} (unchanged){% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>This run re-checked stored statements and had no sources to parse.</p>
+  {% endif %}
+</section>
+
+{% if conflicts %}
+<section aria-labelledby="conf-h">
+  <h2 id="conf-h">Conflicts and flagged statements</h2>
+  {% for c in conflicts %}
+  <article class="card" data-testid="conflict-card" aria-labelledby="c{{ c.id }}-h">
+    <h3 id="c{{ c.id }}-h">{{ 'Conflicting numbers' if c.kind == 'numeric' else 'Flagged statement' }} <span class="badge" data-testid="conflict-state">{{ c.state }}</span></h3>
+    <p data-testid="conflict-reco">{{ c.recommendation }}</p>
+    <blockquote data-testid="conflict-text-a"><strong>{{ c.source_a }}</strong>: {{ c.text_a }}</blockquote>
+    {% if c.text_b %}<blockquote data-testid="conflict-text-b"><strong>{{ c.source_b }}</strong>: {{ c.text_b }}</blockquote>{% endif %}
+    {% if c.state == 'open' %}
+    <form method="post" action="/conflicts/{{ c.id }}/resolve" data-testid="conflict-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset>
+        <legend>Decision</legend>
+        {% if c.kind == 'numeric' %}
+        <label><input type="radio" name="action" value="keep_first" required data-testid="act-keep-first"> Keep the first statement</label>
+        <label><input type="radio" name="action" value="keep_second" data-testid="act-keep-second"> Keep the second statement</label>
+        <label><input type="radio" name="action" value="keep_both" data-testid="act-keep-both"> Keep both</label>
+        {% else %}
+        <label><input type="radio" name="action" value="keep" required data-testid="act-keep"> Keep as it is</label>
+        {% endif %}
+        <label><input type="radio" name="action" value="merge" data-testid="act-merge"> Replace with my text</label>
+      </fieldset>
+      <label for="mt{{ c.id }}">Replacement text (only used when you choose Replace)</label>
+      <textarea id="mt{{ c.id }}" name="merged_text" rows="3" maxlength="2000" data-testid="merged-text"></textarea>
+      <button type="submit" data-testid="resolve-submit">Save decision</button>
+    </form>
+    {% else %}
+    <p data-testid="conflict-resolution">Decision: {{ c.resolution }}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if uncategorized %}
+<section aria-labelledby="unc-h">
+  <h2 id="unc-h">Uncategorized statements</h2>
+  <p>These were found but could not be placed in a category. Flag one to review it before the next publish.</p>
+  <div class="table-wrap">
+  <table data-testid="uncategorized-table">
+    <caption class="sr-only">Uncategorized statements</caption>
+    <thead><tr><th scope="col">Statement</th><th scope="col">Source</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for u in uncategorized %}
+      <tr data-testid="uncategorized-row">
+        <td>{{ u.text }}</td><td>{{ u.source_id }} ({{ u.location }})</td>
+        <td>
+          {% if u.req_id in flagged %}<span class="badge">flagged</span>
+          {% else %}
+          <form method="post" action="/statements/{{ u.req_id }}/flag" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" data-testid="flag-submit">Flag for review</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

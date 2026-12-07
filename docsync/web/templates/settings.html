@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+
+<section aria-labelledby="poll-h">
+  <h2 id="poll-h">Automatic checks</h2>
+  <form method="post" action="/settings" data-testid="settings-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="interval">Polling interval in seconds ({{ min_s }} to {{ max_s }})</label>
+    <input type="number" id="interval" name="poll_interval_seconds" value="{{ interval }}" min="{{ min_s }}" max="{{ max_s }}" required data-testid="poll-interval">
+    <button type="submit" data-testid="settings-save">Save</button>
+  </form>
+</section>
+
+<section aria-labelledby="pub-h">
+  <h2 id="pub-h">Publishing target</h2>
+  <dl class="facts" data-testid="github-info">
+    <dt>Owner</dt><dd>{{ github.owner or 'Not set' }}</dd>
+    <dt>Repository</dt><dd>{{ github.repo or 'Not set' }}</dd>
+    <dt>Branch</dt><dd>{{ github.branch or 'Not set' }}</dd>
+    <dt>Token</dt><dd data-testid="token-state">{{ 'Configured (hidden)' if github.token_set else 'Not set' }}</dd>
+  </dl>
+</section>
+
+<section aria-labelledby="rem-h">
+  <h2 id="rem-h">Remote systems</h2>
+  <ul data-testid="remote-state">
+    {% for name, on in remotes.items() %}<li>{{ name|capitalize }}: {{ 'configured' if on else 'not configured' }}</li>{% endfor %}
+  </ul>
+  {% if test_mode %}<p class="notice notice-err" data-testid="test-mode-banner">Test mode is on. Do not use it with real data.</p>{% endif %}
+</section>
+{% endblock %}
