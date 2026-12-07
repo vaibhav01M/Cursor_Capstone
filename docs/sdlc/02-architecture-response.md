@@ -24,7 +24,7 @@ None that block design review. The open trade-offs in `architecture.md` (rules v
 
 ## PR
 
-pending
+https://github.com/vaibhav01M/Cursor_Capstone/pull/3
 
 ## Ready for Human Approval
 
