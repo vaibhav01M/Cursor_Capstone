@@ -43,6 +43,7 @@ class RemoteStub:
         )
         self.sp_etag = "etag-1"
         self.sp_body = b"## Functional Requirements\nFR-1: The system shall print receipts.\n"
+        self.sp_reported_size: int | None = None  # a server can report a size that is not true
         self.requests: list[httpx.Request] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -76,7 +77,8 @@ class RemoteStub:
             return httpx.Response(200, json={"access_token": "graph-token-NOT-REAL", "expires_in": 3600})
         if host == GRAPH_HOST and path.endswith("/driveItem"):
             return httpx.Response(
-                200, json={"id": "item1", "eTag": self.sp_etag, "name": "spec.md", "size": len(self.sp_body),
+                200, json={"id": "item1", "eTag": self.sp_etag, "name": "spec.md",
+                           "size": self.sp_reported_size if self.sp_reported_size is not None else len(self.sp_body),
                            "lastModifiedDateTime": "2026-01-03T00:00:00Z"},
             )
         if host == GRAPH_HOST and path.endswith("/driveItem/content"):
