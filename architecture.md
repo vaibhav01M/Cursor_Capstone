@@ -204,7 +204,7 @@ Unchanged fingerprints are not parsed again. A file is copied into the upload di
 
 **httpx for Jira, Confluence, SharePoint, and GitHub.** One client with TLS 1.2 as the minimum. Jira uses `/rest/api/3/issue/{key}`. The description comes back as Atlassian Document Format (JSON), so a `jira-adf` parser flattens paragraphs, lists, and tables to text before classification. Confluence uses the page API identified by the page ID in the URL. SharePoint uses Microsoft Graph to download the document for a shared URL, with the app-only client-credentials flow (tenant, client ID, and client secret in local configuration) and a read-only application permission scoped as narrowly as the tenant allows (for example `Sites.Selected` granted to one site). GitHub uses the Git Data API to create blobs, a tree, a commit, and a fast-forward update of the configured branch. The app does not force-push and does not rewrite history.
 
-**Parsers:** `pypdf` for PDF, `python-docx` for DOC/DOCX, `openpyxl` for XLS/XLSX, and the standard library for TXT, JSON, Markdown, and OpenAPI JSON or YAML (`PyYAML` only for YAML specs).
+**Parsers:** `pypdf` for PDF, `python-docx` for DOCX, `olefile` text extraction for legacy binary DOC (best effort), `openpyxl` in read-only mode for XLSX, `xlrd` for legacy binary XLS, and the standard library for TXT, JSON, Markdown, and OpenAPI JSON or YAML (`PyYAML` only for YAML specs).
 
 **cryptography for AES-256-GCM.** The key file stays outside the repository. Local config is the only place credentials are stored.
 
@@ -306,6 +306,7 @@ Availability is counted as scheduled poll attempts that finish with one of those
 | UI | Server-rendered HTML | A separate frontend adds a build step Playwright does not need here |
 | Conflict match | Same sentence with different numbers | Wording and negation conflicts (`shall` against `shall not`) are missed in this delivery. A looser matcher would raise false conflicts and block publishing, so the operator must accept this narrower reading of FR-10 |
 | Parse isolation | Child processes, killed at 30 seconds | Threads are simpler, cannot be stopped, and share the interpreter lock with the web server |
+| Legacy `.doc` | Pure-Python `olefile` text extraction. Text from tables and text boxes may be incomplete, and the source is marked `Best effort` on the dashboard | LibreOffice headless conversion is more faithful and needs LibreOffice installed on the operator's machine |
 | Credential key | Key file on the same machine | An OS credential store protects better but ties the app to one operating system |
 | SharePoint | Microsoft Graph download | A pre-signed direct URL is simpler and is not enough for the tenant files the story includes |
 
