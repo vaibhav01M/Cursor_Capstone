@@ -1,6 +1,6 @@
 # Stage 5 Response: Implementation
 
-**Story:** SUP-3 | **Branch:** `implementation/SUP-3` (based on `impl-plan/SUP-3`) | **PR:** PR_URL_PLACEHOLDER
+**Story:** SUP-3 | **Branch:** `implementation/SUP-3` (based on `impl-plan/SUP-3`) | **PR:** https://github.com/vaibhav01M/Cursor_Capstone/pull/6
 
 **Result:** the Python web application is built and runs. `ruff check .` is clean and `pytest` passes 100 tests. Everything was verified against in-memory stubs and a real server process on loopback. Nothing was run against a real GitHub repository, Jira site, Confluence, or SharePoint tenant.
 
