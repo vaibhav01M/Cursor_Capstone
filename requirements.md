@@ -2,419 +2,306 @@
 
 ## User Story
 
-**TICKET:** SUP-1
-**TITLE:** Book a Hotel Room as a Guest User
-**DESCRIPTION:** As a guest user, I want to search available hotel rooms, view room details, and make a room reservation without creating an account, so that I can easily book accommodation for my stay.
+**Ticket:** [SUP-3](https://vaibhav-mhaskar.atlassian.net/browse/SUP-3)  
+**Title:** Extract, Synchronize, Version, and Publish Requirements Documentation from Multiple Sources  
+**Type:** Task  
+**Status when captured:** Open  
+**Priority:** Medium
 
-**Business Requirement:** The application should allow users to browse hotels, select available rooms, provide booking details, and receive booking confirmation without requiring user authentication or online payment processing.
+As a Business Analyst, Product Owner, Technical Lead, or Project Stakeholder, I want to provide project documentation from multiple sources such as Jira stories, Jira tasks, Jira issues, Confluence pages, Word/PDF documents, Excel files, text files, JSON files, and URLs so that the system can automatically extract, normalize, synchronize, version-control, and publish all project requirements and documentation into a centralized GitHub repository.
 
----
+**Business requirement:** Organizations keep requirements and project documentation in disconnected systems (Jira, Confluence, SharePoint, Word, Excel, PDF, architecture documents, API specifications, test cases, and release notes). That produces duplicate information, inconsistent requirements, outdated documentation, traceability gaps, audit problems, and manual documentation work.
 
-## Clarifications (Q&A Summary)
+The Documentation Sync application shall collect documentation from the supported sources, extract structured project information, identify functional requirements, non-functional requirements, acceptance criteria, business rules, risks, dependencies, and technical specifications, and synchronize the generated outputs into a GitHub repository.
 
-Based on consultation with stakeholders, the following decisions were made:
+**Delivery constraint (pipeline):** This story is delivered as a **Python web application** and verified with **Playwright** end-to-end tests plus unit/integration tests. One local operator uses the application. Login and role-based access control are not part of this delivery.
+
+## Clarifications (Q&A summary)
 
 | Question | Decision |
 |----------|----------|
-| **Data Source** | Mock/static hotel data (hardcoded, no external API or database) |
-| **Search Filters** | Only 4 basic criteria: Destination, Check-in Date, Check-out Date, Number of Guests |
-| **Room Availability** | Show Available/Unavailable status (no occupancy percentage) |
-| **Guest Information** | Full Name, Email, Mobile (phone validation required), Address (required), Special Requests (optional) |
-| **Booking Storage** | Browser session storage (client-side only, no backend persistence) |
-| **Booking Confirmation** | Display on-screen confirmation + generate PDF receipt client-side |
-| **Session Persistence** | Session data persists until browser close |
-| **Error Handling** | Prevent double-submit; graceful network error handling |
-| **UI/UX** | Interactive web application, mobile-responsive, WCAG 2.1 Level A accessibility |
-| **Browser Compatibility** | Chrome, Firefox, Safari, Edge (modern versions) |
-| **Performance Targets** | Search results within 2 seconds; standard web app SLAs |
-| **Data Retention** | No backend data retention; session-only persistence |
-
----
+| Which ticket? | **SUP-3** (the documentation-sync story). SUP-2 (Hotel Check-Out) is not this requirements set. |
+| Which input sources are in scope? | **All sources in SUP-3 AC1:** Jira Story, Jira Task, Jira Epic, Jira Bug, Jira Issue, Confluence page URL, PDF, DOC/DOCX, XLS/XLSX, TXT, JSON, Markdown, OpenAPI/Swagger, and SharePoint document URL. |
+| What happens to duplicates? | **Exact duplicates are skipped automatically** and are not committed. An exact duplicate is the same category and the same requirement statement after trim, whitespace collapse, and case-folding. |
+| What happens to conflicts? | **The sync is held** until the operator reviews the conflict. The system shows both statements, their source IDs, and a short recommendation. The operator keeps one, keeps both as separate non-conflicting statements, or records a merged statement. No GitHub commit or push for that run until every conflict in the run is resolved. |
+| Who can use the app? | **One local operator, no login.** Jira NFR-010 (RBAC) is deferred and is not an acceptance test for this delivery. |
+| How is the operator notified of sync failure? | **On the synchronization status dashboard** for that run (status, source, safe error reason). No separate email channel in this delivery. |
+| Where do credentials live? | Jira, Confluence, SharePoint, and GitHub credentials are supplied through **local configuration** outside generated documentation. Generated docs and commits must not contain tokens, passwords, or API keys. |
+| Missing or unreadable inputs? | The run **fails that source gracefully**, records the failure, and continues other sources. Missing extracted fields are written as **`Not Found`**. The system does not invent values. |
+| Automatic sync cadence? | **Manual trigger** plus **automatic resync when a registered source change is detected**. Remote sources are polled every **15 minutes** by default. The operator can set the poll interval in local configuration (minimum 1 minute, maximum 24 hours). |
+| What counts as 90% extraction accuracy? | Measured on a checked-in fixture with at least one sample per in-scope source type. A run passes when **at least 90%** of seeded functional and non-functional statements appear in the correct category in the generated documents. |
 
 ## Functional Requirements
 
-### FR1: Hotel Search
-- User can search hotels by:
-  - **Destination/Location** (text input, e.g., "New York", "Mumbai")
-  - **Check-in Date** (date picker, cannot be in the past)
-  - **Check-out Date** (date picker, must be after check-in date)
-  - **Number of Guests** (numeric input, minimum 1, maximum typically 10)
-- System filters mock hotel database and displays matching hotels with available rooms
-- Search results display hotel name, location, and list of available rooms for the selected dates
-- If no results match, display "No hotels found for your search criteria" message
+### FR-1. Accept every in-scope source
 
-### FR2: View Hotel and Room Details
-- User can click on a hotel to view:
-  - **Hotel Information:** Name, Location/Address, Star Rating (optional visual indicator)
-  - **Room Information (for each room):**
-    - Room Type (e.g., Single, Double, Suite)
-    - Room Capacity (number of guests it can accommodate)
-    - Room Amenities (list, e.g., WiFi, Air Conditioning, TV, Bathroom)
-    - Price per Night (numeric value)
-    - Availability Status (Available/Unavailable)
-    - Room Images (optional placeholder or mock image URL)
+The system shall accept and process all of the following in one synchronization run:
 
-### FR3: Select Room
-- User can select an available room from the hotel's room list
-- System prevents selection of unavailable rooms (button disabled or hidden)
-- Selected room is highlighted or indicated on the UI
-- User can change their selection before proceeding to booking information
+1. Jira Story
+2. Jira Task
+3. Jira Epic
+4. Jira Bug
+5. Jira Issue
+6. Confluence page URL
+7. PDF document
+8. DOC/DOCX document
+9. XLS/XLSX document
+10. TXT file
+11. JSON file
+12. Markdown file
+13. API specification (OpenAPI/Swagger)
+14. SharePoint document URL
 
-### FR4: Enter Guest Information
-- User provides booking details:
-  - **Full Name** (required, text input, min 3 characters)
-  - **Email Address** (required, text input, valid email format)
-  - **Mobile Number** (required, numeric/phone input, valid phone format; e.g., 10 digits for India, international support optional)
-  - **Address** (required, text input, min 10 characters)
-  - **Special Requests** (optional, text area, no character limit enforced)
-- System validates all required fields before proceeding
-- Error messages displayed for invalid inputs (e.g., "Please enter a valid email")
+Uploaded files larger than **200 MB** are rejected with a clear message and are not parsed. Unsupported types are rejected with a clear message. A missing, empty, or unreadable file is reported for that source and does not abort unrelated sources.
 
-### FR5: Review Booking Summary
-- System displays a confirmation screen with:
-  - **Hotel Details:** Hotel name, location
-  - **Room Details:** Room type, capacity, amenities, price per night
-  - **Stay Duration:** Check-in date, check-out date, number of nights
-  - **Guest Details:** Full Name, Email, Mobile, Address
-  - **Total Cost Calculation:** (Price per Night × Number of Nights) displayed clearly
-- User can review all details before final confirmation
-- User can go back to edit guest information if needed
+### FR-2. Retrieve Jira content
 
-### FR6: Confirm Booking
-- User clicks "Confirm Booking" button
-- System generates a unique Booking ID (format: BOK-YYYYMMDD-XXXXX, where XXXXX is a random 5-digit alphanumeric)
-- Booking is recorded in browser session storage with timestamp
-- System displays confirmation page immediately
+The system shall connect to the Jira REST API and retrieve the selected Story, Task, Epic, Bug, or Issue, including summary, description, status, issue type, and acceptance criteria when present.
 
-### FR7: Booking Confirmation Display
-- Confirmation page displays:
-  - **Booking ID** (prominently displayed)
-  - **Hotel Name and Location**
-  - **Room Details** (type, capacity, amenities, price)
-  - **Guest Details** (name, email, phone, address)
-  - **Stay Duration** (check-in date, check-out date, number of nights)
-  - **Total Amount Payable** (displayed but noted as "Not Charged")
-  - **Confirmation Timestamp**
-- Confirmation message: "Your booking is confirmed. A reference booking ID [BOK-XXXXX] has been generated."
+### FR-3. Retrieve Confluence and SharePoint content
 
-### FR8: PDF Receipt Generation
-- System provides a "Download Receipt" button on the confirmation page
-- Clicking the button generates a PDF receipt containing:
-  - All confirmation details (Hotel, Room, Guest, Booking ID, Stay Duration, Total Cost)
-  - Professional formatting with logo placeholder (if applicable)
-  - Generated timestamp
-- PDF downloads to user's default Downloads folder
+The system shall retrieve the body of a Confluence page from its URL and the document body of a SharePoint document from its URL. If the remote item is missing or the caller is not allowed to read it, that source is marked failed and the reason is shown without secrets.
 
-### FR9: No Login Required
-- Entire booking flow accessible without user registration or login
-- No authentication barriers at any stage
-- No "Create Account" prompts or mandatory login screens
+### FR-4. Parse structured and unstructured documents
 
-### FR10: No Payment Processing
-- No payment gateway integration (Stripe, PayPal, etc.)
-- No payment card entry fields
-- Booking confirmation does not deduct any payment
-- Total cost displayed for reference only ("Not Charged" clearly noted)
-- No refund, payment failure, or transaction-related screens
+The system shall parse PDF, DOC/DOCX, XLS/XLSX, TXT, JSON, Markdown, and OpenAPI/Swagger into text that can be classified. Spreadsheet rows and OpenAPI operations remain traceable to their sheet name or path.
 
----
+### FR-5. Extract business information
+
+For each source the system shall extract, when present:
+
+- Project name
+- Feature name
+- User stories
+- Epic information
+- Acceptance criteria
+- Business rules
+- Assumptions
+- Dependencies
+- Risks
+- Stakeholders
+
+Any of these that cannot be found is recorded as **`Not Found`**.
+
+### FR-6. Extract functional requirements
+
+The system shall identify and extract:
+
+- Features
+- Functional requirements
+- Business flows
+- User actions
+- System actions
+- Input fields
+- Output fields
+- Validation rules
+
+Each item is stored as a functional requirement (or as a traceable child of one) and is not mixed into the non-functional document.
+
+### FR-7. Extract non-functional requirements
+
+The system shall identify and extract:
+
+- Performance requirements
+- Scalability requirements
+- Security requirements
+- Availability requirements
+- Reliability requirements
+- Disaster recovery requirements
+- Accessibility requirements
+- Compliance requirements
+
+Each item is stored only in the non-functional requirements document.
+
+### FR-8. Categorize extracted statements
+
+The system shall classify every extracted statement into exactly one of:
+
+- Functional
+- Non-Functional
+- Business Rule
+- Assumption
+- Constraint
+- Dependency
+- Risk
+
+Statements that do not fit are labeled **Uncategorized** and listed for operator review. They do not block sync unless the operator marks them as a conflict.
+
+### FR-9. Detect and skip exact duplicates
+
+The system shall compare requirements across all sources in the run. An exact duplicate (same category and same statement after trim, whitespace collapse, and case-folding) is omitted from the GitHub commit. The audit log records which source was kept and which copies were skipped. Near-matches that are not exact are listed on the dashboard and do not, by themselves, hold the sync.
+
+### FR-10. Detect conflicts and hold the sync
+
+The system shall identify conflicting requirements (two statements in the same category that cannot both be true) and show:
+
+- Both statements
+- Source ID of each
+- A short recommendation
+
+Until the operator resolves every conflict in the run (keep one, keep both as separate non-conflicting statements, or save a merged statement), the system shall **not** create the GitHub commit and shall **not** push. The dashboard status for that run is **Held for review**.
+
+### FR-11. Generate standardized Markdown
+
+After a run is free of unresolved conflicts, the system shall generate these Markdown artifacts:
+
+- Business Requirement Document (BRD)
+- Functional Requirement Specification (FRS)
+- Non-Functional Requirement Specification (NFR)
+- High-Level Design inputs
+- User Story summary
+- Traceability matrix
+
+Functional and non-functional requirements are written to separate files. Each generated requirement includes its source ID and source location. Fields with no extracted value contain **`Not Found`**. Secrets in source text are redacted before anything is written or committed.
+
+### FR-12. Traceability
+
+- Every source document receives a unique Source ID.
+- Every generated requirement keeps a link to that Source ID and a location hint (issue key, URL, page, sheet, or heading).
+- The traceability matrix lists requirement ID, category, statement, source ID, and source location.
+
+### FR-13. Synchronize to GitHub
+
+The system shall:
+
+1. Create the documentation folders in the configured repository if they are absent.
+2. Commit the generated Markdown with a message that includes the source IDs included in that run.
+3. Push the commit to the configured branch.
+
+An empty repository is valid: the first successful run creates the folders and the initial documents. Skipped duplicates are not part of the commit. A failed push is logged, shown on the dashboard, and does not report success.
+
+The GitHub owner, repository, and branch come from local configuration. Tokens are never written into generated files, commit messages, or the dashboard.
+
+### FR-14. Change detection and incremental sync
+
+The system shall remember the last successful fingerprint of each source. When a later manual run or a poll detects a change, only the affected sources are re-extracted and the generated documents are updated. Unchanged sources are not reprocessed. If a changed source introduces a conflict, FR-10 holds the sync.
+
+### FR-15. Manual and automatic triggers
+
+- The operator can start a synchronization from the web UI.
+- The system also starts a synchronization when the 15-minute poll (or the configured interval) finds a change in a registered source.
+- A second run does not start while a run is in progress or held for review.
+
+### FR-16. Status dashboard
+
+The system shall show, for the current and previous runs:
+
+- Run state: Queued, Running, Held for review, Succeeded, Failed
+- Sources accepted, skipped as duplicates, failed, and changed
+- Conflicts waiting for the operator
+- Commit SHA when a push succeeds, or `Not Found` when no commit was created
+- A safe failure reason (no tokens or secret values)
+
+### FR-17. Audit history
+
+The system shall keep an append-only local audit log of:
+
+- Source document history (Source ID, type, location, fingerprint, time)
+- Requirement extraction history (requirement ID, category, source ID)
+- Operator actions (manual sync, conflict resolution choice, configuration change of the poll interval)
+- Synchronization history (trigger, result, commit SHA or failure reason)
+
+Audit records are retained for **3 years** or until the operator deletes the local data directory. The log itself must not contain secrets.
+
+### FR-18. Business rules enforced by the system
+
+| ID | Rule |
+|----|------|
+| BR-001 | Every source document has a unique Source ID. |
+| BR-002 | Every generated requirement keeps source traceability. |
+| BR-003 | Functional and non-functional requirements are stored in separate documents. |
+| BR-004 | GitHub commit messages include the source IDs for that run. |
+| BR-005 | Exact duplicate requirements are not committed. |
+| BR-006 | Conflicting requirements are flagged and block the commit until the operator reviews them. |
+| BR-007 | Synchronization failures are written to the audit log and shown on the dashboard. |
 
 ## Non-Functional Requirements
 
-### NFR1: Security
-- No sensitive payment information collected or transmitted
-- Session data not persisted to backend (client-side session storage only)
-- No API keys, credentials, or secrets exposed in frontend code
-- Input validation to prevent injection attacks (XSS protection)
-- HTTPS recommended for deployment (not enforced for local development)
+### NFR-1. Performance
 
-### NFR2: Performance
-- Hotel search results displayed within **2 seconds**
-- Page load time < 3 seconds on standard internet connection (3G/4G)
-- Smooth UI interactions (60 FPS target on modern browsers)
-- Mock data should be lightweight (< 1MB total)
+- A single document of 200 MB or smaller is processed within **30 seconds** on the reference fixture machine (measured from the start of parse to the end of extraction, excluding GitHub network time).
+- API responses served by the Python web application, other than an in-progress document parse, return within **2 seconds**.
 
-### NFR3: Scalability & Browser Support
-- Support for modern browsers: Chrome (latest 2 versions), Firefox (latest 2 versions), Safari (latest 2 versions), Edge (latest 2 versions)
-- Responsive design: Desktop (1920x1080), Tablet (768x1024), Mobile (375x667)
-- Mobile-first approach recommended
+### NFR-2. Capacity
 
-### NFR4: Accessibility (WCAG 2.1 Level A)
-- All form inputs labeled with descriptive text
-- Keyboard navigation support (Tab, Enter, Escape)
-- Screen reader compatibility (semantic HTML, ARIA labels where needed)
-- Color contrast ratio >= 4.5:1 for text (Level AA standard)
-- Error messages associated with form fields
-- Skip navigation links for keyboard users
+- The system accepts files up to **200 MB** and rejects larger files.
+- The system supports **100 documents** processing concurrently (queued or in parallel workers) without dropping a source silently. Overflow is queued and shown on the dashboard.
 
-### NFR5: Error Handling & Resilience
-- Graceful error messages for all error conditions (e.g., "Please fill all required fields")
-- Form validation errors shown in-line with field focus
-- Double-submit protection: "Confirm Booking" button disabled after first click until confirmation completes
-- Timeout handling: If a session expires (> 30 minutes idle), warn user before data is cleared
-- Browser back-button handling: Warn user if going back from confirmation page ("Are you sure?")
+### NFR-3. Availability and recovery
 
-### NFR6: Data Handling
-- **Session Storage:** Store booking data and Booking ID in the browser session (mechanism decided in Architecture stage)
-- **Data Lifetime:** Session data cleared when browser is closed
-- **Local Data:** No persistent backend database; all data ephemeral
-- **Privacy:** No tracking, analytics, or cookies (beyond session management)
-- **User Data:** Booking information retained only during session; no GDPR or data retention obligations
+- The availability target recorded from SUP-3 is **99.9%** of scheduled poll attempts completing a status update (success, hold, or a logged failure). A crash mid-run must not lose already written audit records or previously pushed GitHub versions.
+- After process restart, a run that was **Running** is marked **Failed** with a visible reason, and the last successful GitHub documents remain intact.
 
-### NFR7: Maintainability & Code Quality
-- Code follows consistent formatting and naming conventions
-- Modular structure (routes, templates, mock data, validation, PDF generation in separate modules)
-- Clear separation of concerns: UI, logic, data handling
-- Inline comments for complex logic
-- README with setup and usage instructions
+### NFR-4. Security and privacy
 
-### NFR8: Testing & Verification
-- Application verified with **Playwright** E2E tests covering all acceptance criteria
-- Unit tests for validation logic (email, phone format, date range)
-- Integration tests for complete booking flow (search → select → confirm)
-- No hardcoded secrets in test fixtures
+- Data in transit uses **TLS 1.2 or higher** for Jira, Confluence, SharePoint, and GitHub calls.
+- Credentials and other sensitive values stored on the host are encrypted at rest with **AES-256**.
+- Generated Markdown, commit messages, logs, and the dashboard redact secrets. Redaction is noted in the run summary.
+- The operator does not log in. RBAC is **out of scope** for this delivery (see Out of Scope).
+- User-supplied paths and URLs are validated before they are read or fetched. Path inputs cannot escape the configured upload directory.
 
----
+### NFR-5. Synchronization reliability
+
+- GitHub synchronization success rate on retries of transient failures is **greater than 99%** of runs that are free of conflicts and source errors, measured on the fixture suite.
+- Requirement extraction accuracy is **at least 90%** on the fixture defined in Clarifications.
+
+### NFR-6. Audit retention
+
+Audit records are retained for **3 years** in the local audit store.
+
+### NFR-7. Client
+
+The web UI is usable at desktop width **1280 px** and mobile width **375 px** in current Chrome and Edge. Primary actions (add source, start sync, resolve conflict, read status) are reachable by keyboard.
+
+### NFR-8. Scale-out shape
+
+The application is structured so more than one worker process can consume the document queue. This delivery may run as a **single local process**; the queue boundary must exist so a second worker can be added without rewriting extraction.
+
+### NFR-9. Maintainability and verification
+
+- Python 3.10+ web application.
+- No secrets in source, tests, or generated samples.
+- Playwright covers the primary UI flows: add a source, run sync, see a hold on conflict, resolve it, and see a successful sync status.
+- Unit or integration tests cover duplicate skip, `Not Found` fields, oversize rejection, and secret redaction.
 
 ## Acceptance Criteria
 
-### AC1: Search Hotels
-- [ ] User can search using Destination, Check-in Date, Check-out Date, Number of Guests
-- [ ] System displays matching hotels with available rooms
-- [ ] "No hotels found" message shown when search yields no results
-- [ ] Search results update instantly (< 2 seconds)
-
-### AC2: View Hotel and Room Details
-- [ ] Hotel name, location, and star rating visible
-- [ ] Room type, capacity, amenities, price, availability status displayed for each room
-- [ ] Room images (placeholder or mock) shown if applicable
-
-### AC3: Select Room
-- [ ] User can click/select an available room
-- [ ] Unavailable rooms are non-selectable (button disabled/greyed out)
-- [ ] Selected room is highlighted or visually indicated
-- [ ] User can change selection before proceeding
-
-### AC4: Enter Guest Information
-- [ ] Full Name field (required, min 3 characters)
-- [ ] Email Address field (required, valid format)
-- [ ] Mobile Number field (required, valid phone format with format validation)
-- [ ] Address field (required, min 10 characters)
-- [ ] Special Requests field (optional, no length limit)
-- [ ] Validation errors displayed for invalid inputs
-- [ ] Form cannot be submitted with missing required fields
-
-### AC5: Review Booking Summary
-- [ ] Booking summary page displays all hotel, room, guest, and cost details
-- [ ] User can review and edit guest information before confirmation
-- [ ] Total cost calculated correctly (Price per Night × Number of Nights)
-
-### AC6: Confirm Booking
-- [ ] "Confirm Booking" button generates unique Booking ID (format: BOK-YYYYMMDD-XXXXX)
-- [ ] Booking stored in browser session storage
-- [ ] Confirmation page displayed immediately after confirmation
-- [ ] No duplicate bookings if user clicks button twice (double-submit protection)
-
-### AC7: Booking Confirmation Display
-- [ ] Booking ID, hotel details, room details, guest details, stay duration displayed on confirmation page
-- [ ] Confirmation message shown: "Your booking is confirmed. Reference: [BOK-XXXXX]"
-- [ ] Confirmation timestamp visible
-
-### AC8: PDF Receipt Generation
-- [ ] "Download Receipt" button available on confirmation page
-- [ ] PDF receipt contains all booking details (hotel, room, guest, booking ID, dates, cost)
-- [ ] PDF downloads successfully to user's machine
-
-### AC9: No Login Required
-- [ ] Entire flow accessible without registration or login
-- [ ] No authentication prompts or barriers
-- [ ] No "Sign Up" or "Log In" screens
-
-### AC10: No Payment Processing
-- [ ] No payment gateway screens or card entry fields
-- [ ] Total cost displayed for information only
-- [ ] "Not Charged" or similar note clearly visible
-- [ ] Booking confirmed without payment
-
----
-
-## Data Requirements
-
-### Mock Hotel Database Schema
-
-#### Hotel Object
-```
-{
-  hotelId: string (unique identifier, e.g., "H001")
-  name: string (e.g., "Grand Palace Hotel")
-  location: string (e.g., "Mumbai, India")
-  starRating: number (1-5)
-  address: string (full address)
-  rooms: Room[] (array of Room objects)
-}
-```
-
-#### Room Object
-```
-{
-  roomId: string (unique identifier, e.g., "H001-R001")
-  hotelId: string (reference to parent hotel)
-  type: string (enum: "Single", "Double", "Suite", "Deluxe")
-  capacity: number (number of guests)
-  amenities: string[] (array, e.g., ["WiFi", "AC", "TV", "Bathroom"])
-  pricePerNight: number (in currency, e.g., 5000)
-  imageUrl: string (optional, placeholder URL)
-  availableDates: DateRange[] (array of available date ranges)
-}
-```
-
-#### Booking Object (Session Storage)
-```
-{
-  bookingId: string (unique, e.g., "BOK-20261201-A1B2C")
-  hotelId: string
-  roomId: string
-  checkInDate: string (ISO format: YYYY-MM-DD)
-  checkOutDate: string (ISO format: YYYY-MM-DD)
-  numberOfNights: number
-  numberOfGuests: number
-  guestName: string
-  guestEmail: string
-  guestPhone: string
-  guestAddress: string
-  specialRequests: string (optional)
-  roomPrice: number
-  totalCost: number (price × nights)
-  timestamp: string (ISO timestamp when booking confirmed)
-}
-```
-
-### Validation Rules
-
-| Field | Validation |
-|-------|-----------|
-| Full Name | Min 3 characters, max 100 characters, alphabets + spaces allowed |
-| Email | Valid email format (RFC 5322 simplified) |
-| Phone | 10-digit format for India; international formats optional |
-| Address | Min 10 characters, max 500 characters |
-| Check-in Date | Cannot be in the past, must be before Check-out Date |
-| Check-out Date | Must be after Check-in Date, minimum 1 night stay |
-| Number of Guests | Min 1, max room capacity |
-| Special Requests | Optional, max 500 characters |
-
----
-
-## User Flows
-
-### Flow 1: Hotel Search
-1. User lands on application home page
-2. User enters: Destination, Check-in Date, Check-out Date, Number of Guests
-3. User clicks "Search" button
-4. System queries mock hotel database, filters by dates and location
-5. System displays matching hotels with available rooms
-6. User selects a hotel to view details
-
-### Flow 2: Room Selection & Booking Details
-1. User views hotel and room details
-2. User selects an available room
-3. System highlights selected room
-4. User clicks "Continue" or "Book This Room"
-5. User is taken to Guest Information form
-6. User enters: Name, Email, Phone, Address, Special Requests (optional)
-7. User clicks "Review Booking"
-
-### Flow 3: Booking Confirmation & Receipt
-1. User reviews booking summary (hotel, room, stay dates, guest info, total cost)
-2. User can edit guest info (back button) or confirm
-3. User clicks "Confirm Booking"
-4. System generates Booking ID, stores in session storage
-5. System displays confirmation page with all details
-6. User can click "Download Receipt" to generate and download PDF
-7. User can click "New Search" to start another search
-
----
-
-## Assumptions & Constraints
-
-### Assumptions
-- **No Backend Functionality:** A minimal Python web app serves pages and mock data only; no database, external API, authentication, or server-side booking storage
-- **Mock Data:** Hotel and room data is hardcoded/static; no real-time inventory management
-- **Session-Based Persistence:** Booking data stored in browser session storage; lost when browser closes
-- **Single User Session:** Each browser tab/window is independent; no cross-tab sync
-- **Standard Internet:** Assumes stable internet connection (no offline mode)
-- **Modern Browsers:** Assumes current versions of Chrome, Firefox, Safari, Edge
-- **User Devices:** Desktop, tablet, mobile devices with standard screen sizes
-
-### Constraints
-- **No Backend Services:** No database, no API server, no authentication
-- **No Payment:** No real payment processing, no payment gateways
-- **No User Accounts:** No registration, no login, no user profiles
-- **No Real-Time Updates:** Room availability is static; not updated based on other users
-- **No Email/SMS Notifications:** Confirmation only shown on screen; no email or SMS delivery
-- **No Booking History:** Booking data not persisted; lost when session ends
-- **No Admin Features:** No admin panel to manage hotels, rooms, or bookings
-- **No Multi-Language Support:** English only (unless specified otherwise)
-
----
+- [ ] AC1. A run can include each source type listed in FR-1. An unsupported file and a file over 200 MB are rejected with a visible reason.
+- [ ] AC2. From a Jira issue, Confluence page, SharePoint document, and each file type, the system fills the business fields in FR-5 or writes `Not Found`.
+- [ ] AC3. Functional items in FR-6 appear in the FRS and not in the NFR document.
+- [ ] AC4. Non-functional items in FR-7 appear in the NFR document and not in the FRS.
+- [ ] AC5. The run produces the BRD, FRS, NFR specification, high-level design inputs, user story summary, and traceability matrix as Markdown.
+- [ ] AC6. Every extracted statement has exactly one category from FR-8, or **Uncategorized**.
+- [ ] AC7. Two sources with the same category and the same normalized statement produce one committed requirement. The audit log shows the skipped duplicate.
+- [ ] AC8. A known conflicting pair sets the run to **Held for review**, shows both statements, source IDs, and a recommendation, and does not commit or push until the operator resolves it.
+- [ ] AC9. After a clean run, the configured GitHub repository contains the generated folders and files, and the commit message lists the source IDs.
+- [ ] AC10. Changing one registered source and waiting for the poll (or using manual sync) reprocesses that source and leaves unchanged sources unprocessed.
+- [ ] AC11. The audit log contains source, extraction, operator action, and synchronization entries for the run, with no secret values.
+- [ ] AC12. A second successful sync of changed content adds a new Git commit. The previous commit remains in Git history.
+- [ ] AC13. A missing file, an empty file, and a remote **Not Found** source show a failed source on the dashboard and still allow other sources in the same run to complete.
+- [ ] AC14. Seeded secrets in a fixture document do not appear in generated Markdown, the commit message, or the dashboard.
+- [ ] AC15. On the accuracy fixture, at least 90% of seeded functional and non-functional statements are extracted into the correct category.
+- [ ] AC16. The status dashboard shows Queued, Running, Held for review, Succeeded, and Failed, and shows the commit SHA after a successful push.
+- [ ] AC17. The UI supports the primary flows at 1280 px and 375 px without requiring login.
 
 ## Out of Scope
 
-The following are explicitly out of scope and will not be implemented:
+- Editing Jira tickets
+- Editing Confluence pages
+- Manual requirement authoring as a substitute for extraction
+- Administration of Jira, Confluence, SharePoint, or GitHub (users, permissions, project setup)
+- CI/CD deployment pipelines
+- Source-document authoring tools
+- Source-repository administration beyond creating documentation folders and pushing generated Markdown
+- Login, accounts, and role-based access control (Jira NFR-010 is deferred)
+- Email or chat notification of failures (dashboard and audit log only)
+- Semantic or fuzzy duplicate merging beyond the exact normalized match in FR-9
+- Hotel booking or hotel check-out behavior (SUP-1 and SUP-2)
 
-- User Registration and Account Management
-- User Login/Logout
-- Password Reset and Security
-- Online Payment Processing (Stripe, PayPal, etc.)
-- Payment Refund Processing
-- Booking Cancellation and Modification
-- Booking History and Previous Reservations
-- Loyalty Programs and Rewards
-- Multi-Language Support (non-English)
-- Real-Time Room Availability Sync
-- Email/SMS Notifications
-- Admin Panel for Hotel/Room Management
-- Multi-Property Hotel Chain Support
-- Advanced Filtering (Price Range, Star Rating, Amenity-Based)
-- Room Upgrade or Upselling
-- Travel Insurance
-- Currency Conversion
-- Tax Calculation and Invoice
-- Booking Deposits or Pre-Payments
-- API Integration with Third-Party Systems
+## Open Questions (if any remain)
 
----
+None that block Stage 1. The poll-interval default (15 minutes) and the exact-match duplicate rule are recorded decisions above. Change them before Stage 2 if they are wrong.
 
-## Open Questions
-
-None. All clarifications have been captured and decisions documented above.
-
----
-
-## Delivery Notes
-
-### Technology Stack (Python Web Application, No Persistence Backend)
-- **Framework:** Lightweight Python web framework (e.g., Flask or FastAPI; final choice in Architecture stage) serving server-rendered, interactive pages
-- **Data:** Hardcoded mock hotel/room data in Python modules; no database or external API
-- **Booking State:** Browser session (server-signed session cookie or `sessionStorage`; final choice in Architecture stage); nothing persisted server-side
-- **PDF Generation:** Python PDF library (e.g., ReportLab or fpdf2) or client-side library (final choice in Architecture stage)
-- **Date Picker:** Standard HTML5 `<input type="date">`
-- **Testing:** Playwright (via Playwright MCP) for E2E tests, pytest for unit/integration tests
-
-### Development Environment
-- Python 3.10+ with `venv` and `pip`
-- Linter and formatter (e.g., Ruff, Black)
-- Testing frameworks (pytest, Playwright)
-
-### Deployment
-- Runs locally as a single Python web process
-- No database, authentication, or payment infrastructure required
-- HTTPS strongly recommended for production
-
----
-
-## Approval
-
-**Requirements Status:** Ready for Architecture Stage (Stage 2)
-**Date Captured:** December 1, 2026
-**Reviewed By:** Requirements Agent
-**Awaiting:** Human Approval before Stage 2 (Architecture)
+**Requirements status:** Ready for human approval before Architecture (Stage 2).  
+**Captured:** 7 December 2026  
+**Source:** SUP-3
