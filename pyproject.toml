@@ -1,0 +1,25 @@
+[project]
+name = "docsync"
+version = "0.1.0"
+description = "Documentation Sync: extract, synchronize, version, and publish requirements from many sources."
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = [".venv", "data", "check_repo.py", "create_pr.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "e2e: browser tests that need Playwright and a running app (Stage 7)",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+

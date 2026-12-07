@@ -1,0 +1,25 @@
+{
+  "poll_interval_seconds": 900,
+  "github": {
+    "owner": "YOUR-GITHUB-USER-OR-ORG",
+    "repo": "YOUR-DOCUMENTATION-REPO",
+    "branch": "docs-sync",
+    "token": "REPLACE-WITH-A-PUSH-ONLY-TOKEN"
+  },
+  "jira": {
+    "base_url": "https://YOUR-SITE.atlassian.net",
+    "email": "you@example.com",
+    "api_token": "REPLACE-ME"
+  },
+  "confluence": {
+    "base_url": "https://YOUR-SITE.atlassian.net",
+    "email": "you@example.com",
+    "api_token": "REPLACE-ME"
+  },
+  "sharepoint": {
+    "tenant_id": "REPLACE-ME",
+    "client_id": "REPLACE-ME",
+    "client_secret": "REPLACE-ME",
+    "allowed_hosts": ["YOUR-TENANT.sharepoint.com"]
+  }
+}

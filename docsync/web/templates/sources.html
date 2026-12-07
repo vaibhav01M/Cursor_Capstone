@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Sources{% endblock %}
+{% block content %}
+<h1>Sources</h1>
+
+<section aria-labelledby="up-h">
+  <h2 id="up-h">Upload a file</h2>
+  <p id="up-help">Supported: TXT, MD, JSON, YAML/OpenAPI, PDF, DOCX, DOC (best effort), XLSX, XLS. Up to {{ max_mb }} MB.</p>
+  <form method="post" action="/sources/upload?csrf={{ csrf_token }}" enctype="multipart/form-data" data-testid="upload-form">
+    <label for="file">File</label>
+    <input type="file" id="file" name="file" required aria-describedby="up-help" data-testid="upload-input"
+           accept=".txt,.md,.markdown,.json,.yaml,.yml,.pdf,.docx,.doc,.xlsx,.xls">
+    <button type="submit" data-testid="upload-submit">Upload</button>
+  </form>
+</section>
+
+<section aria-labelledby="rem-h">
+  <h2 id="rem-h">Add a remote source</h2>
+  {% if remote_types %}
+  <form method="post" action="/sources/remote" data-testid="remote-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="rtype">Type</label>
+    <select id="rtype" name="type" data-testid="remote-type">
+      {% for t in remote_types %}<option value="{{ t }}">{{ t|capitalize }}</option>{% endfor %}
+    </select>
+    <label for="rloc">Issue key, page id, or link</label>
+    <input type="text" id="rloc" name="location" required maxlength="2000" data-testid="remote-location" autocomplete="off">
+    <button type="submit" data-testid="remote-submit">Add source</button>
+  </form>
+  {% else %}
+  <p data-testid="no-remote">No remote systems are configured. Add a Jira, Confluence, or SharePoint section to the configuration file to enable them.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="list-h">
+  <h2 id="list-h">Registered sources</h2>
+  {% if sources %}
+  <div class="table-wrap">
+  <table data-testid="sources-table">
+    <caption class="sr-only">Registered sources</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Last checked</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr data-testid="source-row">
+        <td data-testid="source-id">{{ s.source_id }}</td>
+        <td>{{ s.type }}</td>
+        <td data-testid="source-name">{{ s.display_name }}{% if s.best_effort %} <span class="badge">best effort</span>{% endif %}</td>
+        <td data-testid="source-status"><span class="badge status-{{ s.last_status|lower }}">{{ s.last_status }}</span>{% if s.status_text %} <span data-testid="source-failure">{{ s.status_text }}</span>{% endif %}</td>
+        <td>{{ s.current_version }}</td>
+        <td>{{ s.last_checked or 'Not checked yet' }}</td>
+        <td>
+          {% if s.type == 'file' %}
+          <form method="post" action="/sources/{{ s.source_id }}/replace?csrf={{ csrf_token }}" enctype="multipart/form-data" class="inline">
+            <label class="sr-only" for="rep-{{ s.source_id }}">Replacement file for {{ s.display_name }}</label>
+            <input type="file" id="rep-{{ s.source_id }}" name="file" required data-testid="replace-input">
+            <button type="submit" data-testid="replace-submit">Replace</button>
+          </form>
+          {% else %}<span>{{ s.shown_location }}</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p data-testid="no-sources">No sources yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

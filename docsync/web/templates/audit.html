@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+{% if entries %}
+<div class="table-wrap">
+<table data-testid="audit-table">
+  <caption class="sr-only">Most recent audit entries</caption>
+  <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Reference</th><th scope="col">Detail</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr data-testid="audit-row"><td>{{ e.ts }}</td><td>{{ e.kind }}</td><td>{{ e.ref or '' }}</td><td>{{ e.detail }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p data-testid="no-audit">No entries yet.</p>
+{% endif %}
+{% endblock %}
