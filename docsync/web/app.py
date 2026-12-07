@@ -6,6 +6,7 @@ import json
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
@@ -19,7 +20,7 @@ from docsync.pipeline import resolve
 from docsync.security.redact import strip_query
 from docsync.services import Services
 from docsync.sources import add_source, get_source, register_file, replace_file
-from docsync.web.security import Csrf, GuardMiddleware
+from docsync.web.security import MAX_FORM_BYTES, Csrf, GuardMiddleware
 from docsync.web.upload import read_upload
 
 BASE = Path(__file__).parent
@@ -102,7 +103,16 @@ def create_app(svc: Services, autostart: bool = False) -> FastAPI:
         ctype = request.headers.get("content-type", "")
         if not ctype.startswith("application/x-www-form-urlencoded"):
             return None
-        data = dict((await request.form()).items())
+        body = bytearray()
+        async for chunk in request.stream():  # capped here because chunked bodies have no length
+            body += chunk
+            if len(body) > MAX_FORM_BYTES:
+                return None
+        try:
+            fields = parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=100)
+        except ValueError:
+            return None
+        data = {k: v[-1] for k, v in fields.items()}
         return data if csrf.valid(str(data.get("csrf_token", ""))) else None
 
     def background(fn, *args):
@@ -110,6 +120,12 @@ def create_app(svc: Services, autostart: bool = False) -> FastAPI:
             fn(*args)
         else:
             svc.run_in_background(fn, *args)
+
+    def run_view(row) -> dict:
+        r = dict(row)
+        r["stats_obj"] = json.loads(r["stats"]) if r["stats"] else {}
+        r["failure_text"] = message_for(r["failure_reason"])
+        return r
 
     def source_view(s: dict) -> dict:
         s = dict(s)
@@ -124,10 +140,7 @@ def create_app(svc: Services, autostart: bool = False) -> FastAPI:
 
     @app.get("/")
     def dashboard(request: Request):
-        runs = [dict(r) for r in svc.db.all("SELECT * FROM runs ORDER BY id DESC LIMIT 10")]
-        for r in runs:
-            r["stats_obj"] = json.loads(r["stats"]) if r["stats"] else {}
-            r["failure_text"] = message_for(r["failure_reason"])
+        runs = [run_view(r) for r in svc.db.all("SELECT * FROM runs ORDER BY id DESC LIMIT 10")]
         latest = runs[0] if runs else None
         sources = [source_view(s) for s in svc.db.all("SELECT * FROM sources ORDER BY seq")]
         busy = svc.runs.busy_run()
@@ -145,6 +158,8 @@ def create_app(svc: Services, autostart: bool = False) -> FastAPI:
             return back("/", "bad_csrf", 303)
         run_id, status = svc.runs.start_manual()
         if run_id:
+            if not svc.runs.has_jobs(run_id):  # a republish run has nothing to parse
+                background(svc.finalizer.run_now, run_id)
             return back(f"/runs/{run_id}", "sync_started")
         if status.startswith("busy"):
             return back("/", "busy")
@@ -213,9 +228,7 @@ def create_app(svc: Services, autostart: bool = False) -> FastAPI:
         row = svc.db.one("SELECT * FROM runs WHERE id=?", (run_id,))
         if not row:
             return page(request, "notfound.html", status_code=404)
-        run = dict(row)
-        run["stats_obj"] = json.loads(run["stats"]) if run["stats"] else {}
-        run["failure_text"] = message_for(run["failure_reason"])
+        run = run_view(row)
         jobs = []
         for j in svc.db.all(
             "SELECT j.*, s.display_name FROM jobs j JOIN sources s ON s.source_id=j.source_id "

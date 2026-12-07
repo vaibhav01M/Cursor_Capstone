@@ -11,6 +11,7 @@ from docsync.pipeline import queue
 from docsync.procinfo import owner_alive
 
 ACTIVE = ("Queued", "Running", "Held for review")
+PUBLISH_PENDING = "publish_pending"  # settings key: "1" while stored statements are unpublished
 
 
 class RunManager:
@@ -41,11 +42,18 @@ class RunManager:
             return None
 
     # -- starting runs -----------------------------------------------------------------
-    def _create_run(self, trigger: str, sources: list[dict]) -> int:
+    def _create_run(self, trigger: str, sources: list[dict]) -> int | None:
+        """Create a run and its jobs. The overlap check and the insert share one transaction, so
+        two callers at the same moment cannot both start a run. Returns None if one is active."""
         now = self.clock.iso()
         with self.db.tx() as conn:
+            if conn.execute(
+                f"SELECT 1 FROM runs WHERE state IN ({','.join('?' * len(ACTIVE))})", ACTIVE
+            ).fetchone():
+                return None
             run_id = conn.execute(
-                "INSERT INTO runs(state,trigger,created_at) VALUES('Queued',?,?)", (trigger, now)
+                "INSERT INTO runs(state,trigger,created_at) VALUES(?,?,?)",
+                ("Queued" if sources else "Running", trigger, now),
             ).lastrowid
             for s in sources:
                 queue.enqueue(conn, run_id, s["source_id"], now)
@@ -54,6 +62,13 @@ class RunManager:
             "sync_started", str(run_id), f"{trigger} run with {len(sources)} source(s)"
         )
         return run_id
+
+    def has_jobs(self, run_id: int) -> bool:
+        return self.db.one("SELECT 1 FROM jobs WHERE run_id=?", (run_id,)) is not None
+
+    def publish_pending(self) -> bool:
+        """True when stored statements have not been published yet (a push failed or was cut short)."""
+        return self.db.get_setting(PUBLISH_PENDING) == "1"
 
     def start_manual(self) -> tuple[int | None, str]:
         """Manual sync. Local files are checked cheaply here. Remote sources are queued and
@@ -73,25 +88,26 @@ class RunManager:
             else:
                 to_queue.append(s)
         if not to_queue:
+            if self.publish_pending():
+                # Nothing changed, but an earlier push did not complete: publish what is stored.
+                run_id = self.start_review_run("republish")
+                return (run_id, "started") if run_id else (None, "busy:Running")
             return None, "no_changes"
-        return self._create_run("manual", to_queue), "started"
+        run_id = self._create_run("manual", to_queue)
+        if run_id is None:
+            busy = self.busy_run()
+            return None, f"busy:{busy['state'] if busy else 'Running'}"
+        return run_id, "started"
 
     def start_from_poll(self, changed: list[dict]) -> int | None:
-        if not changed or self.busy_run():
+        if not changed:
             return None
         return self._create_run("poll", changed)
 
-    def start_review_run(self) -> int | None:
-        """A run with no source jobs, used when the operator flags a statement while idle.
-        The finalizer then re-checks the stored statements and holds on the flagged one."""
-        if self.busy_run():
-            return None
-        run_id = self.db.execute(
-            "INSERT INTO runs(state,trigger,created_at) VALUES('Running','review',?)",
-            (self.clock.iso(),),
-        )
-        self.audit.log("sync_started", str(run_id), "review run for a flagged statement")
-        return run_id
+    def start_review_run(self, trigger: str = "review") -> int | None:
+        """A run with no source jobs. ``review``: the operator flagged a statement while idle.
+        ``republish``: an earlier push failed. The finalizer re-checks the stored statements."""
+        return self._create_run(trigger, [])
 
     def mark_pending(self, sources: list[dict]) -> None:
         for s in sources:
@@ -141,6 +157,8 @@ class RunManager:
                     "finalizer_owner=NULL, finalizer_expires=NULL WHERE id=?",
                     (self.clock.iso(), run["id"]),
                 )
+            # New versions may have been stored without being published.
+            self.db.set_setting(PUBLISH_PENDING, "1")
             self.audit.log("sync_failed", str(run["id"]), message_for("process_restart"))
             failed.append(run["id"])
         return failed

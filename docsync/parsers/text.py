@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import re
 from pathlib import Path
@@ -14,11 +15,20 @@ _MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
 def read_text(path: str | Path) -> str:
+    """Decode text. UTF-16 is used only when a byte-order mark says so: without one, almost any
+    even-length cp1252 file would decode as UTF-16 and come out as garbage."""
     data = Path(path).read_bytes()
-    for enc in ("utf-8-sig", "utf-16", "cp1252"):
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        try:
+            return data.decode("utf-16")
+        except UnicodeError:
+            raise ParseError("unreadable") from None
+    if b"\x00" in data[:4096]:
+        raise ParseError("unreadable")  # binary content, not text
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
             return data.decode(enc)
-        except (UnicodeDecodeError, UnicodeError):
+        except UnicodeError:
             continue
     raise ParseError("unreadable")
 

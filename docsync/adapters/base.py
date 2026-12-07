@@ -28,6 +28,7 @@ MESSAGES = {
     "github_unreachable": "GitHub could not be reached.",
     "branch_not_found": "The configured branch was not found.",
     "all_sources_failed": "Every source in this run failed.",
+    "internal_error": "The run stopped because of an internal error. Try again; if it repeats, see the audit log.",
 }
 
 # A failure on the same fingerprint will not succeed later, so the poller does not retry it.

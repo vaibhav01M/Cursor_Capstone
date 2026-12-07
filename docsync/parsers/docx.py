@@ -10,6 +10,19 @@ from docsync.parsers.base import Block, ParsedDocument, ParseError
 _HEADING_STYLE = re.compile(r"heading\s*(\d)", re.IGNORECASE)
 
 
+def _unique_cells(row) -> list[str]:
+    """Merged cells appear once per grid column in python-docx. Keep each real cell once, or a
+    merged requirement text would be repeated inside the statement."""
+    seen: list = []
+    out: list[str] = []
+    for cell in row.cells:
+        if any(cell._tc is s for s in seen):
+            continue
+        seen.append(cell._tc)
+        out.append(cell.text.strip().replace("\n", " "))
+    return out
+
+
 def parse_docx(path: str | Path) -> ParsedDocument:
     try:
         import docx
@@ -45,7 +58,7 @@ def parse_docx(path: str | Path) -> ParsedDocument:
             table_no += 1
             table = Table(child, document)
             for row_no, row in enumerate(table.rows, start=1):
-                cells = [c.text.strip().replace("\n", " ") for c in row.cells]
+                cells = _unique_cells(row)
                 if any(cells):
                     blocks.append(
                         Block(" | ".join(cells), f"table {table_no} row {row_no}", cells=cells)

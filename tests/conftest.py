@@ -77,6 +77,8 @@ class Env:
 
     def sync(self) -> tuple[int | None, str]:
         run_id, status = self.svc.runs.start_manual()
+        if run_id and not self.svc.runs.has_jobs(run_id):
+            self.svc.finalizer.run_now(run_id)
         self.drain()
         return run_id, status
 

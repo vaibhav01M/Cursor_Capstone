@@ -17,6 +17,7 @@ from docsync.parsers import kind_for_name
 _ISSUE_KEY = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 _PAGE_ID = re.compile(r"/pages/(\d+)")
 MAX_REMOTE_BYTES = 200 * 1024 * 1024
+MAX_JSON_BYTES = 20 * 1024 * 1024
 
 
 def _basic(email: str, token: str) -> str:
@@ -68,6 +69,7 @@ class JiraAdapter(Adapter):
         resp = self.client.get(
             f"{base}{api}/issue/{quote(key)}",
             params={"fields": fields},
+            max_bytes=MAX_JSON_BYTES,
             headers={
                 "Authorization": _basic(self.cfg["email"], self.cfg["api_token"]),
                 "Accept": "application/json",
@@ -127,6 +129,7 @@ class ConfluenceAdapter(Adapter):
         resp = self.client.get(
             f"{base}/wiki/rest/api/content/{m.group(1)}",
             params={"expand": expand},
+            max_bytes=MAX_JSON_BYTES,
             headers={
                 "Authorization": _basic(self.cfg["email"], self.cfg["api_token"]),
                 "Accept": "application/json",
@@ -203,6 +206,7 @@ class SharePointAdapter(Adapter):
         share_id = "u!" + base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
         resp = self.client.get(
             f"{self.graph}/v1.0/shares/{share_id}/driveItem",
+            max_bytes=MAX_JSON_BYTES,
             headers={"Authorization": f"Bearer {self._bearer()}"},
         )
         _check(resp)
@@ -226,13 +230,14 @@ class SharePointAdapter(Adapter):
         share_id = "u!" + base64.urlsafe_b64encode(source["location"].encode()).decode().rstrip("=")
         resp = self.client.get(
             f"{self.graph}/v1.0/shares/{share_id}/driveItem/content",
+            max_bytes=MAX_REMOTE_BYTES,
             headers={"Authorization": f"Bearer {self._bearer()}"},
         )
         if resp.status_code in (301, 302, 303, 307, 308):
             # One manual hop to the pre-signed download URL. The Authorization header is not
             # sent, and the target must pass the same host policy.
             target = resp.headers.get("location", "")
-            resp = self.client.get(target)
+            resp = self.client.get(target, max_bytes=MAX_REMOTE_BYTES)
         _check(resp)
         data = resp.content
         if not data:

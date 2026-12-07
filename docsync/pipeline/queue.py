@@ -63,10 +63,12 @@ def complete(
     db: Database, job_id: int, state: str, now_iso: str, failure_code: str | None = None,
     changed: bool = False,
 ) -> None:
+    """Finish a job. Only a job that is still Claimed can be finished, so a worker that lost its
+    lease cannot overwrite the result of the worker that took over."""
     db.execute(
         "UPDATE jobs SET state=?, failure_code=?, changed=?, finished_at=?, lease_owner=NULL, "
-        "lease_expires=NULL WHERE id=?",
-        (state, failure_code, 1 if changed else 0, now_iso, job_id),
+        "lease_expires=NULL WHERE id=? AND state=?",
+        (state, failure_code, 1 if changed else 0, now_iso, job_id, CLAIMED),
     )
 
 

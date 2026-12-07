@@ -17,10 +17,10 @@ from docsync.procinfo import OWNER, owner_alive
 class Poller:
     def __init__(
         self, db: Database, audit: Audit, clock: Clock, cfg: Config,
-        adapters: AdapterRegistry, runs: RunManager,
+        adapters: AdapterRegistry, runs: RunManager, finalizer=None,
     ):
         self.db, self.audit, self.clock, self.cfg = db, audit, clock, cfg
-        self.adapters, self.runs = adapters, runs
+        self.adapters, self.runs, self.finalizer = adapters, runs, finalizer
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -64,6 +64,8 @@ class Poller:
                 changed.append(s)
         if not changed:
             result = "poll_failed" if sources and errors == len(sources) else "poll_unchanged"
+            if result == "poll_unchanged" and self._republish():
+                result = "poll_republish"
         elif self.runs.busy_run():
             self.runs.mark_pending(changed)
             result = "poll_busy"
@@ -74,6 +76,16 @@ class Poller:
         self.db.set_setting("last_poll_at", self.clock.iso())
         self.db.set_setting("last_poll_result", result)
         return result
+
+    def _republish(self) -> bool:
+        """Retry a push that failed earlier, once the system is idle."""
+        if not (self.finalizer and self.runs.publish_pending()) or self.runs.busy_run():
+            return False
+        run_id = self.runs.start_review_run("republish")
+        if run_id is None:
+            return False
+        self.finalizer.run_now(run_id)
+        return True
 
     # -- thread ----------------------------------------------------------------------------
     def start(self) -> None:

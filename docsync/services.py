@@ -57,5 +57,5 @@ def build_services(cfg: Config, clock: Clock | None = None, publisher: GitHubPub
         on_run_end=runs.start_pending,
     )
     worker = Worker(db, audit, clock, cfg, adapters, on_job_finished=finalizer.try_finalize)
-    poller = Poller(db, audit, clock, cfg, adapters, runs)
+    poller = Poller(db, audit, clock, cfg, adapters, runs, finalizer)
     return Services(cfg, db, audit, clock, adapters, runs, finalizer, worker, poller)

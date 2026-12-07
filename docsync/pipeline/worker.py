@@ -16,8 +16,13 @@ from docsync.db import Database
 from docsync.domain import rules
 from docsync.pipeline import queue
 from docsync.pipeline.child import parse_in_child
+from docsync.pipeline.runs import PUBLISH_PENDING
 from docsync.procinfo import OWNER
 from docsync.security.redact import redact
+
+
+class LeaseLost(Exception):
+    """This worker's lease expired and another worker took the job."""
 
 
 class Worker:
@@ -101,6 +106,8 @@ class Worker:
                 self._fail(job, source, result.get("code", "parse_error"), fetched.fingerprint)
                 return
             self._store(job, source, fetched, result)
+        except LeaseLost:
+            return
         except AdapterError as exc:
             self._fail(job, source, exc.code, fetched.fingerprint if fetched else None)
         except Exception:
@@ -126,6 +133,18 @@ class Worker:
             redactions += n
             info.append((i, text))
         with self.db.tx() as conn:
+            claimed = conn.execute(
+                "UPDATE jobs SET state='Done', changed=1, finished_at=?, lease_owner=NULL, "
+                "lease_expires=NULL WHERE id=? AND state='Claimed'",
+                (now, job["id"]),
+            )
+            if claimed.rowcount != 1:
+                raise LeaseLost  # another worker took this job; store nothing
+            conn.execute(
+                "INSERT INTO settings(key,value) VALUES(?, '1') "
+                "ON CONFLICT(key) DO UPDATE SET value='1'",
+                (PUBLISH_PENDING,),
+            )
             conn.executemany(
                 "INSERT INTO statements(req_id,source_id,version,category,subtype,text,location,created_at) "
                 "VALUES(?,?,?,?,?,?,?,?)",
@@ -150,11 +169,6 @@ class Worker:
                     version, fetched.fingerprint, fetched.fp_stat, fetched.recency,
                     1 if result.get("best_effort") else 0, now, source["source_id"],
                 ),
-            )
-            conn.execute(
-                "UPDATE jobs SET state='Done', changed=1, finished_at=?, lease_owner=NULL, "
-                "lease_expires=NULL WHERE id=?",
-                (now, job["id"]),
             )
             conn.execute(
                 "UPDATE runs SET redactions=redactions+? WHERE id=?", (redactions, job["run_id"])

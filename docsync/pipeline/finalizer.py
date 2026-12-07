@@ -17,6 +17,7 @@ from docsync.config import Config
 from docsync.db import Database
 from docsync.domain import rules
 from docsync.pipeline import queue, review
+from docsync.pipeline.runs import PUBLISH_PENDING
 from docsync.procinfo import OWNER
 from docsync.publish.github import GitHubPublisher, PublishError
 from docsync.publish.render import render_all
@@ -71,6 +72,11 @@ class Finalizer:
             return False
         try:
             self._finalize(run_id)
+        except Exception as exc:
+            # Any unexpected error must end the run. Otherwise it stays Running and every later
+            # sync is refused as busy. Only the exception type is logged, never its text.
+            self.audit.log("internal_error", str(run_id), type(exc).__name__)
+            self._fail_run(run_id, "internal_error")
         finally:
             queue.release_finalizer(self.db, run_id, OWNER)
         run = self.db.one("SELECT state FROM runs WHERE id=?", (run_id,))
@@ -155,6 +161,7 @@ class Finalizer:
             self._set_run(run_id, stats=json.dumps(stats), redactions=run["redactions"] + redactions)
             self._fail_run(run_id, exc.code)
             return
+        self.db.set_setting(PUBLISH_PENDING, "0")
         self._set_run(
             run_id,
             state="Succeeded",
